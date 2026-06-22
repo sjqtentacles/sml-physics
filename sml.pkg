@@ -1,0 +1,5 @@
+package github.com/sjqtentacles/sml-physics
+
+require {
+  github.com/sjqtentacles/sml-glm
+}

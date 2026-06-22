@@ -1,0 +1,13 @@
+(* Test executable basis: the physics library (with vendored sml-glm) plus the
+   harness, helpers, and per-area suites. *)
+$(SML_LIB)/basis/basis.mlb
+
+../src/physics.mlb
+
+harness.sml
+support.sml
+test_integrators.sml
+test_projectile.sml
+test_world.sml
+entry.sml
+main.sml

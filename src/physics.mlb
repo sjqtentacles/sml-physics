@@ -1,0 +1,9 @@
+(* MLB for the sml-physics library: the vendored sml-glm 2D vectors plus the
+ * physics sources.  Consumers reference this file.
+ *
+ * sml-glm's glm.mlb is included so that consumers (the test suite, examples)
+ * can name `structure Glm` alongside `Physics`. *)
+$(SML_LIB)/basis/basis.mlb
+../lib/github.com/sjqtentacles/sml-glm/glm.mlb
+physics.sig
+physics.sml
