@@ -1,5 +1,7 @@
 # sml-physics
 
+[![CI](https://github.com/sjqtentacles/sml-physics/actions/workflows/ci.yml/badge.svg)](https://github.com/sjqtentacles/sml-physics/actions/workflows/ci.yml)
+
 2D rigid-body and particle physics in pure Standard ML — symplectic
 integrators (explicit Euler, semi-implicit/symplectic Euler, velocity Verlet /
 leapfrog, and Störmer position Verlet), closed-form projectile / free-fall
