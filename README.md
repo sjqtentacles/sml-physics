@@ -13,7 +13,7 @@ under both [MLton](http://mlton.org/) and [Poly/ML](https://www.polyml.org/).
 
 ## Status
 
-- 29 assertions, green on MLton and Poly/ML (byte-identical pass count).
+- 43 assertions, green on MLton and Poly/ML (byte-identical pass count).
 - Basis-library + vendored `sml-glm` only; deterministic across compilers.
 - Vendors `sml-glm` (Layout B), so the repo builds standalone.
 
@@ -129,9 +129,11 @@ val worldMomentum : world -> V.t
   `v0²·sin²(angle)/(2g)`, time of flight `2·v0·sin(angle)/g`; `freeFallY` is
   `y0 + v0·t − ½·g·t²`.
 - `world.step` integrates every body with semi-implicit Euler under the
-  constant `gravity`. When `floor = SOME yf`, a body crossing below `yf` is
-  clamped to `yf` and its vertical velocity reflected and scaled by
-  `restitution` (0 = inelastic, 1 = elastic). `step` is pure (`world -> world`).
+  constant `gravity`. When `floor = SOME yf`, a body that would cross
+  below `yf` bounces at the moment of impact inside the step, its vertical
+  speed scaled by `restitution` (0 = inelastic, 1 = elastic, losing no height).
+  Once a rebound would last no longer than one step the body comes to rest at
+  `yf` with zero vertical velocity. `step` is pure (`world -> world`).
 - Everything is pure: no FFI, randomness, or wall-clock, so the same inputs
   produce the same reals on every run, machine, and compiler.
 
@@ -201,21 +203,17 @@ Samples (analytic):
 Bouncing ball (restitution 0.6, dt 0.01, drop from 10 m):
     step       t        y       vy
        0   0.000   10.000    0.000
-     150   1.500    0.561    7.722
-     300   3.000    1.046   -6.978
-     450   4.500    0.434   -0.340
-     600   6.000    0.000    0.037
-     750   7.500    0.000    0.037
-     900   9.000    0.000    0.037
-    1050  10.500    0.000    0.037
-    1200  12.000    0.000    0.037
+     150   1.500    0.613    7.700
+     300   3.000    1.065   -7.000
+     450   4.500    0.464   -0.196
+     600   6.000    0.000    0.000
+     750   7.500    0.000    0.000
+     900   9.000    0.000    0.000
+    1050  10.500    0.000    0.000
+    1200  12.000    0.000    0.000
 
 =============================================================
 ```
-
-(The ball's tiny steady `vy = 0.037` once it settles is the fixed-step
-clamp/restitution equilibrium — a deterministic discrete-integration artifact,
-identical on both compilers.)
 
 ### Poly/ML note
 

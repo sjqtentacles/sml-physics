@@ -83,6 +83,49 @@ struct
       val () = Harness.check "elastic body never falls through floor"
                  (minY >= ~1E~9)
       val () = Harness.check "elastic body bounces upward (vy>0 seen)" sawUp
+
+      val () = Harness.section "world: bounce inside the step"
+
+      fun world (y, vy, gy, e, dt) =
+        { bodies = [ { pos = V.v (0.0, y), vel = V.v (3.0, vy), mass = 1.0 } ]
+        , gravity = V.v (0.0, gy), floor = SOME 0.0, restitution = e, dt = dt }
+      fun state w =
+        let val b = hd (#bodies w) in V.v (V.y (#pos b), V.y (#vel b)) end
+      fun after w = state (P.step w)
+
+      (* highest y in each group of 100 steps, once the ball has bounced: the
+         ball falls for 45 steps, so each group holds a full flight *)
+      fun peak (0, w, hi) = (hi, w)
+        | peak (k, w, hi) =
+            let val w' = P.step w
+            in peak (k - 1, w', Real.max (hi, V.x (state w'))) end
+      fun peaks (0, _) = []
+        | peaks (k, w) = let val (hi, w') = peak (100, w, ~1.0) in hi :: peaks (k - 1, w') end
+      val his = peaks (30, P.stepN' 50 wEla)
+      val () = Harness.check "elastic bounce keeps its height (30 groups)"
+                 (List.all (fn hi => Real.abs (hi - 1.0) <= 5E~4) his)
+
+      (* no gravity: hit the floor half way through, leave at half speed *)
+      val () = checkVecTol eps "no gravity, restitution 0.5"
+                 (V.v (0.025, 0.5), after (world (0.05, ~1.0, 0.0, 0.5, 0.1)))
+      (* g = -10, dt = 0.1, u = vy - 0.5 = -1, h = 0.022: impact speed 1.2 after
+         0.02, then 0.08 of flight at 1.2 (or 0.6) upward *)
+      val () = checkVecTol eps "g = -10, restitution 1"
+                 (V.v (0.064, 0.9), after (world (0.022, ~0.5, ~10.0, 1.0, 0.1)))
+      val () = checkVecTol eps "g = -10, restitution 0.5"
+                 (V.v (0.016, 0.3), after (world (0.022, ~0.5, ~10.0, 0.5, 0.1)))
+      val () = checkVecTol eps "horizontal motion is not affected"
+                 (V.v (0.3, 3.0),
+                  let val b = hd (#bodies (P.step (world (0.022, ~0.5, ~10.0, 0.5, 0.1))))
+                  in V.v (V.x (#pos b), V.x (#vel b)) end)
+
+      fun settled e = state (P.stepN' 2000 (world (1.0, 0.0, ~g, e, 0.01)))
+      val () = checkVecTol 0.0 "restitution 0.6 comes to rest" (V.zero, settled 0.6)
+      val () = checkVecTol 0.0 "restitution 0 comes to rest" (V.zero, settled 0.0)
+      val () = checkVecTol 0.0 "a body resting on the floor stays (restitution 1)"
+                 (V.zero, state (P.stepN' 10 (world (0.0, 0.0, ~g, 1.0, 0.01))))
+      val () = checkVecTol eps "starting below the floor, moving up: not turned back"
+                 (V.v (0.0, 0.902), after (world (~1.0, 1.0, ~g, 1.0, 0.01)))
     in
       ()
     end
