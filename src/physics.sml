@@ -51,8 +51,9 @@ struct
 
   fun trajectory stepFn n s0 =
     let
-      fun go (0, s, acc) = List.rev (s :: acc)
-        | go (k, s, acc) = go (k - 1, stepFn s, s :: acc)
+      fun go (k, s, acc) =
+        if k <= 0 then List.rev (s :: acc)
+        else go (k - 1, stepFn s, s :: acc)
     in go (n, s0, []) end
 
   type vstate = { prev : V.t, cur : V.t }
@@ -68,7 +69,7 @@ struct
     if n <= 0 then s else verletN a dt (n - 1) (verlet a dt s)
 
   fun verletVel dt { prev, cur } =
-    V.scale (1.0 / (2.0 * dt), V.sub (cur, prev))
+    V.scale (1.0 / dt, V.sub (cur, prev))
 
   fun kinetic m vel = 0.5 * m * V.lengthSq vel
 
@@ -99,6 +100,41 @@ struct
     , restitution : real
     , dt          : real }
 
+  (* Vertical motion of a body whose step of size dt ends below the floor yf.
+     Returns the height and vertical velocity at the end of the step.
+
+     Under constant gravity g the semi-implicit samples lie exactly on the
+     parabola whose velocity at each sample is u = v + g dt / 2, so the impact
+     is solved on that parabola: fall for tau, bounce, fly for the rest.  An
+     elastic bounce therefore loses no height. *)
+  fun bounce { y, vy, g, yf, restitution, dt } =
+    let
+      val vEnd = vy + dt * g
+    in
+      if vEnd >= 0.0 then (yf, vEnd)   (* started below the floor, moving up *)
+      else
+        let
+          val h = Real.max (0.0, y - yf)
+          val u = vy + 0.5 * dt * g
+          (* downward speed at impact, and the time it takes to get there *)
+          val w = Math.sqrt (Real.max (0.0, u * u - 2.0 * g * h))
+          val tau =
+            if u > 0.0 then (u + w) / ~g
+            else if h > 0.0 then 2.0 * h / (w - u)
+            else 0.0
+          val up = restitution * w
+        in
+          (* The rebound lasts 2 up / ~g.  When that is within one step the
+             body is at rest (the slack absorbs rounding for restitution 1). *)
+          if 2.0 * up <= ~g * dt * (1.0 + 1E~9) then (yf, 0.0)
+          else
+            let val r = Real.max (0.0, dt - tau)
+            in ( Real.max (yf, yf + up * r + 0.5 * g * r * r)
+               , up + g * r - 0.5 * dt * g )
+            end
+        end
+    end
+
   fun stepBody (gravity, floor, restitution, dt) { pos, vel, mass } =
     let
       (* semi-implicit Euler under constant gravity (mass-independent accel) *)
@@ -109,8 +145,12 @@ struct
           NONE => (pos1, vel1)
         | SOME yf =>
             if V.y pos1 < yf
-            then ( V.v (V.x pos1, yf)
-                 , V.v (V.x vel1, ~restitution * V.y vel1) )
+            then
+              let
+                val (y2, vy2) =
+                  bounce { y = V.y pos, vy = V.y vel, g = V.y gravity
+                         , yf = yf, restitution = restitution, dt = dt }
+              in (V.v (V.x pos1, y2), V.v (V.x vel1, vy2)) end
             else (pos1, vel1)
     in { pos = pos2, vel = vel2, mass = mass } end
 

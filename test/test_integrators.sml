@@ -38,6 +38,26 @@ struct
       val () = checkVecTol eps "stepN agrees with last of trajectory"
                  (#pos (List.last traj), #pos sN)
 
+      val one = P.trajectory (P.leapfrog spring 0.01) 0 s0
+      val () = Harness.checkInt "trajectory of 0 steps is the initial state"
+                 (1, List.length one)
+      (* a stepper that gives up, so that a runaway loop fails the test *)
+      exception Ran
+      fun refuse (_ : P.pstate) : P.pstate = raise Ran
+      val neg = P.trajectory refuse ~1 s0 handle Ran => []
+      val () = Harness.checkInt "trajectory of -1 steps has 1 state" (1, List.length neg)
+      val () = Harness.check "trajectory of -1 steps is the initial state"
+                 (case neg of [s] => vApproxTol 0.0 (#pos s0, #pos s) | _ => false)
+
+      val () = Harness.section "position Verlet velocity"
+      val () = checkVecTol eps "uniform motion at 2 units/s"
+                 (V.v (2.0, 0.0),
+                  P.verletVel 0.5 { prev = V.v (0.0, 0.0), cur = V.v (1.0, 0.0) })
+      (* y(t) = -4.9 t^2 sampled at t = 1 and 1.1: v(1.05) = -9.8 * 1.05 *)
+      val () = checkVecTol 1E~9 "free fall: velocity at the midpoint"
+                 (V.v (0.0, ~9.8 * 1.05),
+                  P.verletVel 0.1 { prev = V.v (0.0, ~4.9), cur = V.v (0.0, ~4.9 * 1.21) })
+
       val () = Harness.section "leapfrog is exact for constant gravity"
 
       (* free fall from rest at y0 = 100 *)

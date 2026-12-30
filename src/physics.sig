@@ -68,7 +68,7 @@ sig
   val stepN : (pstate -> pstate) -> int -> pstate -> pstate
 
   (* Iterate a stepper n times, returning the trajectory of n+1 states
-     (initial state first). *)
+     (initial state first).  When n <= 0 the list is just the initial state. *)
   val trajectory : (pstate -> pstate) -> int -> pstate -> pstate list
 
   (* --- Stoermer (position) Verlet --- needs the previous position --- *)
@@ -78,7 +78,8 @@ sig
      state carries (prev := cur, cur := xNext). *)
   val verlet  : field -> real -> vstate -> vstate
   val verletN : field -> real -> int -> vstate -> vstate
-  (* Estimate the velocity at the current sample by central difference. *)
+  (* (cur - prev) / dt: the velocity at the midpoint of the two samples, i.e.
+     half a step before `cur`.  Exact there for constant acceleration. *)
   val verletVel : real -> vstate -> V.t
 
   (* --- energy helpers --- *)
@@ -110,9 +111,12 @@ sig
 
   (* A world of bodies under a constant gravitational acceleration, advanced by
      a fixed timestep `dt` with semi-implicit Euler.  `floor`, when SOME yf,
-     adds a horizontal plane at height yf: a body dropping below it is clamped
-     back to yf and its vertical velocity reflected and scaled by `restitution`
-     (0 = perfectly inelastic, 1 = elastic). *)
+     adds a horizontal plane at height yf.  A body that would drop below it
+     bounces at the moment of impact inside the step, its vertical speed scaled
+     by `restitution` (0 = perfectly inelastic, 1 = elastic: no height is
+     lost), and flies on for the rest of the step.  Once a rebound would last
+     no longer than one step the body comes to rest: y = yf, vertical velocity
+     0.  A body that starts below the floor is moved up to it. *)
   type world =
     { bodies      : body list
     , gravity     : V.t
